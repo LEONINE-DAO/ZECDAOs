@@ -40,9 +40,11 @@ After proposal `passed` and `may_execute`:
 ```javascript
 await provider.request({
   method: "eth_sendTransaction",
-  params: [{ to: recipientUa, value: amountHex, ... }],
+  params: [{ to: recipientUa, value: amountHex, memo }],
 });
 ```
+
+`memo` is the memo text. Do not put a hex encoding in `data`: the extension stores `data` as the memo string.
 
 Pre-flight: fund synced with Ironwood scan; no unmigrated Orchard notes.
 

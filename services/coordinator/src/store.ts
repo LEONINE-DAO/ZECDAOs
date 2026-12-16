@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { ulid } from "ulid";
 import {
+  assertNozyVoteAttestation,
   DEFAULT_GOVERNANCE,
   computeTally,
   proposalPasses,
@@ -371,6 +372,13 @@ export class CoordinatorStore {
     if (!member || member.fund_id !== proposal.fund_id) {
       throw new Error("member not in fund");
     }
+    assertNozyVoteAttestation({
+      proposalId: input.proposal_id,
+      memberId: input.member_id,
+      choice: input.choice,
+      shieldedUa: member.shielded_ua,
+      attestation: input.attestation,
+    });
 
     const id = ulid();
     const weight = member.voting_power;

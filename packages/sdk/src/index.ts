@@ -239,6 +239,8 @@ export interface NozyExecutionHook {
     amountZatoshis: number;
     memo?: string;
   }): Promise<{ txid: string }>;
+  /** Member who approved the spend in Nozy. Required to record the txid. */
+  executionMemberId?: string;
 }
 
 export class HybridBackendImpl implements HybridBackend {
@@ -305,19 +307,12 @@ export class HybridBackendImpl implements HybridBackend {
   }
 
   async submitVoteProof(
-    proposalId: string,
-    proof: ZkVoteProof,
+    _proposalId: string,
+    _proof: ZkVoteProof,
   ): Promise<Vote> {
-    return this.coordinator.castVote(proposalId, {
-      member_id: proof.member_id,
-      choice: proof.choice ?? "yes",
-      attestation: {
-        scheme: "zk-vote-v1",
-        message: proof.proof,
-        signature: proof.proof,
-        address: proof.member_id,
-      },
-    });
+    throw new Error(
+      "zk vote proofs are not accepted until the contract verifier is deployed",
+    );
   }
 
   async getExecutionGate(
@@ -360,6 +355,9 @@ export class HybridBackendImpl implements HybridBackend {
     if (!proposal) throw new Error("proposal not found");
 
     if (paymentProof?.txid) {
+      if (!paymentProof.execution_member_id) {
+        throw new Error("execution member required");
+      }
       const res = await fetch(
         `${(this.coordinator as unknown as { config: CoordinatorClientConfig }).config.baseUrl}/v1/proposals/${proposalId}/execute`,
         {
@@ -371,12 +369,19 @@ export class HybridBackendImpl implements HybridBackend {
           }),
         },
       );
-      if (!res.ok) throw new Error("record execution failed");
+      if (!res.ok) {
+        throw new Error(
+          `payment broadcast as ${paymentProof.txid} but recording it failed`,
+        );
+      }
       const data = (await res.json()) as { proposal: Proposal };
       return data.proposal;
     }
 
     if (!this.nozy) throw new Error("Nozy execution hook not configured");
+    const executionMemberId =
+      paymentProof?.execution_member_id ?? this.nozy.executionMemberId;
+    if (!executionMemberId) throw new Error("execution member required");
     const payload = proposal.payload as {
       recipient_ua?: string;
       amount_zatoshis?: number;
@@ -392,7 +397,7 @@ export class HybridBackendImpl implements HybridBackend {
     });
     return this.executeSpendIntent(proposalId, {
       txid,
-      execution_member_id: paymentProof?.execution_member_id,
+      execution_member_id: executionMemberId,
       proposal_hash: proposal.proposal_hash,
     });
   }

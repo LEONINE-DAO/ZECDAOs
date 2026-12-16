@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import type { Proposal, Vote } from "@zcashorg/schema";
+import { voteMessage, type Proposal, type Vote } from "@zcashorg/schema";
 import { CoordinatorBackend } from "@zcashorg/sdk";
 import { createBackend } from "@/lib/backend";
 import {
@@ -45,34 +45,33 @@ export default function ProposalPage() {
       setError("Connect and create/join fund from this browser");
       return;
     }
-    const message = `zcashorg-vote-v1:${id}:${choice}:${session.memberId}`;
-    let attestation;
+    const message = voteMessage(id, choice, session.memberId);
     try {
       const signature = await signVoteMessage(message, session.shieldedUa);
-      attestation = {
-        scheme: "nozy-sm-v1",
-        message,
-        signature,
-        address: session.shieldedUa,
-      };
-    } catch {
-      attestation = undefined;
+      const client = new CoordinatorBackend({
+        baseUrl: COORDINATOR_URL,
+        fundId: session.fundId,
+        apiKey: session.apiKey,
+        fundSlug: session.fundSlug,
+      });
+      await client.castVote(id, {
+        member_id: session.memberId,
+        choice,
+        attestation: {
+          scheme: "nozy-sm-v1",
+          message,
+          signature,
+          address: session.shieldedUa,
+        },
+      });
+      const res = await fetch(`${COORDINATOR_URL}/v1/proposals/${id}`);
+      const d = await res.json();
+      setProposal(d.proposal);
+      setVotes(d.votes);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "vote failed");
     }
-    const client = new CoordinatorBackend({
-      baseUrl: COORDINATOR_URL,
-      fundId: session.fundId,
-      apiKey: session.apiKey,
-      fundSlug: session.fundSlug,
-    });
-    await client.castVote(id, {
-      member_id: session.memberId,
-      choice,
-      attestation,
-    });
-    const res = await fetch(`${COORDINATOR_URL}/v1/proposals/${id}`);
-    const d = await res.json();
-    setProposal(d.proposal);
-    setVotes(d.votes);
   }
 
   async function finalize() {

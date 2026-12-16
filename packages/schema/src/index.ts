@@ -14,6 +14,8 @@ import type {
 
 export * from "./types.js";
 export * from "./backend.js";
+export * from "./vote.js";
+export * from "./shielded-send.js";
 
 /** Portable backend interface — UI does not depend on coordinator vs contract. */
 export interface OrgBackend {
