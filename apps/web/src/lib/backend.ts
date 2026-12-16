@@ -13,6 +13,7 @@ export function createBackend() {
     contractAddress: process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ?? "",
   });
   return new HybridBackendImpl(coordinator, contract, {
+    executionMemberId: session?.memberId,
     sendShieldedTx: async (p) => {
       const txid = await sendShieldedTx(p);
       return { txid };

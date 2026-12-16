@@ -1,3 +1,5 @@
+import { buildNozySendTx } from "@zcashorg/schema";
+
 export interface NozyProvider {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
 }
@@ -53,13 +55,7 @@ export async function sendShieldedTx(params: {
   if (!provider) throw new Error("NozyWallet not connected");
   const txHash = await provider.request({
     method: "eth_sendTransaction",
-    params: [
-      {
-        to: params.to,
-        value: `0x${params.amountZatoshis.toString(16)}`,
-        data: params.memo ? Buffer.from(params.memo).toString("hex") : undefined,
-      },
-    ],
+    params: [buildNozySendTx(params)],
   });
   return String(txHash);
 }
